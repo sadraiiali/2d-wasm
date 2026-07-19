@@ -41,15 +41,33 @@ Individual upstream projects keep their original license terms for their origina
 
 See each subdirectory’s `LICENSE`, `COPYING`, or `LISENCE` files where present.
 
+## Documentation
+
+Full build guides and architecture notes:
+
+- **[docs/](docs/README.md)** — index  
+- **[docs/architecture.md](docs/architecture.md)** — Wasm layers, UDP bridge, hub topology  
+- **[docs/building.md](docs/building.md)** — toolchain + recommended build order  
+- **[docs/projects/](docs/projects/)** — per-package build & run commands  
+
 ## Building (high level)
 
 Wasm builds generally require:
 
-- Emscripten SDK  
-- Qt for WebAssembly (for Qt-based UIs: `soccerwindow2`, `rcssmonitor`)  
-- A C++17 toolchain and CMake/Ninja  
+- Emscripten SDK (3.1.56 in this tree)  
+- Qt for WebAssembly (for Qt UIs: `soccerwindow2`, `rcssmonitor`)  
+- CMake, Ninja, Python 3  
 
-Each project may provide a `wasm/` directory and/or `Makefile` targets such as `build-wasm` / `run-wasm`. See per-project READMEs for native install instructions from upstream.
+Quick start (after toolchain install — see [docs/building.md](docs/building.md)):
+
+```bash
+make -C librcsc build-wasm
+make -C rcssmonitor install-qt   # once: emsdk + Qt host/Wasm
+make -C rcssmonitor build-wasm
+make -C soccerwindow2 build-wasm
+# optional full stack:
+make -C rcss-wasm-hub run        # http://127.0.0.1:8770/
+```
 
 **Do not commit** local toolchains (`emsdk/`, `qt-host/`, `qt-wasm/`), build trees (`build-wasm/`, `dist-wasm/`), or secrets (see root `.gitignore`).
 
