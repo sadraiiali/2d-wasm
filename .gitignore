@@ -1,0 +1,109 @@
+# Root monorepo ignores — keep secrets, toolchains, and build products out of git.
+
+# Secrets & credentials
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*
+*secret*
+*token*
+.wrangler/
+.cloudflare/
+**/config/default.toml
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Nested VCS (flatten monorepo)
+**/.git/
+
+# Logs & temp
+*.log
+aqtinstall.log
+tmp/
+temp/
+*.tmp
+
+# Node / package managers
+node_modules/
+package-lock.json
+npm-debug.log*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Generic build / install trees
+build/
+build-*/
+build-wasm/
+build-native/
+dist/
+dist-wasm/
+cmake-build-*/
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+compile_commands.json
+.ninja_deps
+.ninja_log
+build.ninja
+
+# Autotools / libtool
+.libs/
+.deps/
+autom4te.cache/
+config.status
+config.log
+config.h
+stamp-h1
+libtool
+Makefile
+Makefile.in
+configure
+aclocal.m4
+m4/libtool.m4
+m4/lt*.m4
+
+# Qt / Emscripten toolchains (huge; install locally)
+**/emsdk/
+**/qt-host/
+**/qt-wasm/
+**/qt-*/
+**/.emscripten*
+**/.emscripten_cache/
+
+# Large sample / binary artifacts
+*.wasm
+*.rcg
+*.rcg.gz
+*.rcl
+*.rcl.gz
+sample.rcg.gz
+
+# Compiled objects / libs / binaries
+*.o
+*.a
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.la
+*.lo
+
+# Coverage / tests
+coverage/
+*.gcda
+*.gcno

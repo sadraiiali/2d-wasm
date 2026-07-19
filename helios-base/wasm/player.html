@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>HELIOS Player</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #1a1b26; color: #9aa5ce; font: 12px ui-monospace, monospace; }
+    #log { padding: 0.5rem; white-space: pre-wrap; word-break: break-word; }
+    .stderr { color: #f7768e; }
+    .system { color: #7aa2f7; }
+  </style>
+</head>
+<body>
+  <div id="log"></div>
+  <script>
+    document.write('<script src="' + (new URLSearchParams(location.search).has('hub') ? '/bridge.js' : 'bridge.js') + '"><\/script>');
+  </script>
+  <script>
+    initRcssBridge('helios-player');
+
+    const params = new URLSearchParams(location.search);
+    const unum = Math.max(1, Math.min(11, parseInt(params.get('unum') || '1', 10) || 1));
+    const team = params.get('team') || 'HELIOS_base';
+    const reconnect = params.get('reconnect') === '1';
+    const logEl = document.getElementById('log');
+    const inHub = window.parent !== window;
+
+    function relayLog(text, kind) {
+      if (!inHub || !text) {
+        return;
+      }
+      window.parent.postMessage({
+        type: 'rcss-agent-log',
+        unum,
+        team,
+        text: String(text),
+        kind: kind || 'stdout',
+      }, '*');
+    }
+
+    function append(text, kind) {
+      const line = document.createElement('div');
+      line.className = kind || 'stdout';
+      line.textContent = `[${team} #${unum}] ${text}`;
+      logEl.appendChild(line);
+      logEl.scrollTop = logEl.scrollHeight;
+      relayLog(text, kind);
+    }
+
+    const args = [
+      '--player-config', '/work/player.conf',
+      '--config_dir', '/work/formations-dt',
+      '-h', '127.0.0.1',
+      '-p', '6000',
+      '-t', team,
+    ];
+    if (reconnect) {
+      args.push('-r', String(unum));
+    } else if (unum === 1) {
+      args.push('-g');
+    }
+
+    append(`Starting (${reconnect ? 'reconnect' : 'init'}) args: ${args.join(' ')}`, 'system');
+
+    var Module = {
+      noExitRuntime: true,
+      arguments: args,
+      print(text) { if (text) append(text, 'stdout'); },
+      printErr(text) { if (text) append(text, 'stderr'); },
+      onRuntimeInitialized() {
+        append(unum === 1 ? 'Goalie wasm ready, calling main...' : `Player #${unum} wasm ready, calling main...`, 'system');
+        setTimeout(() => {
+          try {
+            if (typeof Module.callMain !== 'function') {
+              append('callMain missing — reload from hub (8770).', 'stderr');
+              return;
+            }
+            const code = Module.callMain(Module.arguments);
+            append(`callMain returned ${code}`, 'system');
+          } catch (error) {
+            append(`Failed: ${error}`, 'stderr');
+          }
+        }, 0);
+      },
+      onAbort(reason) {
+        append(`Aborted: ${reason}`, 'stderr');
+      },
+      onExit(code) {
+        append(`Exited with code ${code}`, 'system');
+      },
+    };
+  </script>
+  <script async src="sample_player.js?v=3"></script>
+</body>
+</html>

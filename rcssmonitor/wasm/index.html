@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#d4d0c8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#2b2b2b" media="(prefers-color-scheme: dark)">
+  <meta name="description" content="RoboCup Soccer Simulator monitor — replay RCG game logs in the browser.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="rcssmonitor">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" sizes="192x192">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <title>rcssmonitor</title>
+  <style>
+    :root {
+      --accent: #ffd700;
+      --app-bg: #d4d0c8;
+      --app-text: #000000;
+      --boot-bg: #d4d0c8;
+      --boot-text: #000000;
+      --boot-muted: #444444;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --app-bg: #2b2b2b;
+        --app-text: #f0f0f0;
+        --boot-bg: #2b2b2b;
+        --boot-text: #f0f0f0;
+        --boot-muted: #b8b8b8;
+      }
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--app-bg);
+      color: var(--app-text);
+      font-family: system-ui, sans-serif;
+      touch-action: none;
+      color-scheme: light dark;
+    }
+
+    #screen {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      display: none;
+      background: var(--app-bg);
+      color-scheme: light dark;
+    }
+
+    #boot {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 1rem;
+      background: var(--boot-bg);
+      color: var(--boot-text);
+      color-scheme: light dark;
+      z-index: 2;
+    }
+
+    #boot img {
+      width: 96px;
+      height: 96px;
+      image-rendering: auto;
+    }
+
+    #boot h1 {
+      margin: 0;
+      font-size: 1.4rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    #boot p {
+      margin: 0;
+      color: var(--boot-muted);
+      font-size: 0.95rem;
+    }
+
+    #install-btn {
+      display: none;
+      margin-top: 0.5rem;
+      padding: 0.55rem 1rem;
+      border: 1px solid #888;
+      border-radius: 6px;
+      background: #ece9e4;
+      color: var(--boot-text);
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+
+    #install-btn:hover {
+      border-color: var(--accent);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      #install-btn {
+        background: #3a3a3a;
+        border-color: #666;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="boot">
+    <img src="icons/icon-192.png" alt="rcssmonitor" width="96" height="96">
+    <h1>rcssmonitor</h1>
+    <p id="status">Starting...</p>
+    <button id="install-btn" type="button">Install app</button>
+  </div>
+  <div id="screen"></div>
+
+  <script>
+    document.write('<script src="' + (new URLSearchParams(location.search).has('hub') ? '/bridge.js' : 'bridge.js') + '"><\/script>');
+  </script>
+  <script>initRcssBridge('rcssmonitor');</script>
+  <script>
+    window.__RM_BUILD__ = '2026-07-19-robocup2026';
+    function withBuild(path) {
+      const sep = path.includes('?') ? '&' : '?';
+      return path + sep + 'v=' + encodeURIComponent(window.__RM_BUILD__);
+    }
+  </script>
+  <script src="rcssmonitor.js?v=2026-07-19-robocup2026"></script>
+  <script src="qtloader.js?v=2026-07-19-robocup2026"></script>
+  <script>
+    const boot = document.getElementById('boot');
+    const screen = document.getElementById('screen');
+    const statusEl = document.getElementById('status');
+    const installBtn = document.getElementById('install-btn');
+
+    function setStatus(text) {
+      statusEl.textContent = text;
+    }
+
+    function showApp() {
+      boot.style.display = 'none';
+      screen.style.display = 'block';
+    }
+
+    function showBoot(message) {
+      boot.style.display = 'flex';
+      screen.style.display = 'none';
+      if (message) {
+        setStatus(message);
+      }
+    }
+
+    async function registerServiceWorker() {
+      if (!('serviceWorker' in navigator)) {
+        return;
+      }
+      try {
+        await navigator.serviceWorker.register('service-worker.js', { scope: './' });
+      } catch (error) {
+        console.warn('Service worker registration failed:', error);
+      }
+    }
+
+    function setupInstallPrompt() {
+      let deferredPrompt = null;
+      window.addEventListener('beforeinstallprompt', (event) => {
+        event.preventDefault();
+        deferredPrompt = event;
+        installBtn.style.display = 'inline-block';
+      });
+
+      installBtn.addEventListener('click', async () => {
+        if (!deferredPrompt) {
+          return;
+        }
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        installBtn.style.display = 'none';
+      });
+
+      window.addEventListener('appinstalled', () => {
+        installBtn.style.display = 'none';
+      });
+    }
+
+    async function startApp() {
+      if (location.protocol === 'file:') {
+        setStatus('Open via http://127.0.0.1:8766/ after running make run-wasm.');
+        return;
+      }
+
+      setStatus('Loading rcssmonitor...');
+
+      try {
+        await qtLoad({
+          locateFile: (filename) => withBuild(filename),
+          qt: {
+            containerElements: [screen],
+            entryFunction: wrapQtWasmEntry(window.rcssmonitor_entry),
+            onLoaded: () => {
+              showApp();
+              document.title = 'rcssmonitor';
+              console.info('[rcssmonitor] build', window.__RM_BUILD__);
+            },
+            onExit: (exitData) => {
+              const suffix = exitData.code !== undefined ? ` (code ${exitData.code})` : '';
+              const detail = exitData.text ? `: ${exitData.text}` : '';
+              showBoot(`rcssmonitor exited${suffix}${detail}`);
+            },
+          },
+        });
+      } catch (error) {
+        console.error(error);
+        setStatus(`Failed to load: ${error.message || error}`);
+      }
+    }
+
+    window.addEventListener('load', async () => {
+      setupInstallPrompt();
+      await registerServiceWorker();
+      await startApp();
+    });
+  </script>
+</body>
+</html>

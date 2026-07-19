@@ -1,0 +1,36 @@
+keepaway.sh
+sample_coach
+sample_player
+sample_trainer
+start.sh
+train.sh
+
+# Builds
+build/
+build-wasm/
+*.o
+*.a
+*.so
+*.wasm
+*.log
+
+# Autotools
+.deps/
+.libs/
+autom4te.cache/
+config.status
+config.log
+config.h
+stamp-h1
+libtool
+Makefile
+Makefile.in
+configure
+aclocal.m4
+
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+build.ninja
+.ninja_*
+compile_commands.json

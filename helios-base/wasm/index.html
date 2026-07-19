@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HELIOS base</title>
+  <style>
+    :root {
+      --bg: #f5f5f0;
+      --panel: #ffffff;
+      --border: #c8c8c0;
+      --text: #1a1a1a;
+      --muted: #5a5a5a;
+      --accent: #2d6a4f;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1a1b26;
+        --panel: #24283b;
+        --border: #414868;
+        --text: #c0caf5;
+        --muted: #9aa5ce;
+        --accent: #9ece6a;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, sans-serif;
+      padding: 1.5rem;
+    }
+    main { max-width: 960px; margin: 0 auto; display: grid; gap: 1rem; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+    }
+    h1 { margin: 0 0 0.25rem; font-size: 1.4rem; }
+    p { margin: 0; color: var(--muted); line-height: 1.5; }
+    .status {
+      display: inline-block;
+      margin-top: 0.75rem;
+      padding: 0.35rem 0.75rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--accent);
+      font-size: 0.85rem;
+    }
+    .players {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 0.5rem;
+      margin-top: 0.75rem;
+    }
+    .player-slot {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.5rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .player-slot.running { color: var(--accent); border-color: var(--accent); }
+    iframe.player-frame {
+      width: 1px;
+      height: 1px;
+      border: 0;
+      position: absolute;
+      left: -9999px;
+      visibility: hidden;
+    }
+    code { font-family: ui-monospace, monospace; }
+  </style>
+</head>
+<body>
+  <main>
+    <div>
+      <h1>HELIOS base</h1>
+      <p>RoboCup 2D team — 11 player agents via WebAssembly UDP bridge.</p>
+    </div>
+    <div class="card">
+      <strong>Team launch</strong>
+      <p style="margin-top:0.5rem">
+        Players connect to <code>127.0.0.1:6000</code> through the tab bridge.
+        For cross-tab play use the <a href="http://127.0.0.1:8770/" target="_blank" rel="noopener">wasm hub (8770)</a>.
+      </p>
+      <div class="team-row" style="display:flex;gap:0.5rem;align-items:center;margin:0.75rem 0">
+        <label for="team-name" style="color:var(--muted);font-size:0.9rem">Team name</label>
+        <input id="team-name" type="text" value="HELIOS_base" style="flex:1;padding:0.4rem 0.6rem;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font:inherit">
+      </div>
+      <div id="status" class="status">Launching 11 players...</div>
+      <div id="players" class="players"></div>
+    </div>
+  </main>
+
+  <div id="frames"></div>
+
+  <script>
+    const TEAM_SIZE = 11;
+    const GOALIE_SLEEP_MS = 1000;
+    const teamInput = document.getElementById('team-name');
+    const playersEl = document.getElementById('players');
+    const framesEl = document.getElementById('frames');
+    const statusEl = document.getElementById('status');
+    let launched = 0;
+
+    for (let unum = 1; unum <= TEAM_SIZE; unum++) {
+      const slot = document.createElement('div');
+      slot.className = 'player-slot';
+      slot.id = `slot-${unum}`;
+      slot.textContent = unum === 1 ? 'Player 1 (GK)' : `Player ${unum}`;
+      playersEl.appendChild(slot);
+    }
+
+    function launchPlayer(unum, goalie) {
+      const iframe = document.createElement('iframe');
+      iframe.className = 'player-frame';
+      iframe.title = goalie ? 'Goalie' : `Player ${unum}`;
+      const params = new URLSearchParams({
+        unum: String(unum),
+        team: teamInput.value.trim() || 'HELIOS_base',
+      });
+      if (goalie) params.set('goalie', '1');
+      iframe.src = `player.html?${params.toString()}`;
+      iframe.onload = () => {
+        launched += 1;
+        const slot = document.getElementById(`slot-${unum}`);
+        if (slot) slot.classList.add('running');
+        if (launched >= TEAM_SIZE) {
+          statusEl.textContent = 'All 11 players running';
+        } else {
+          statusEl.textContent = `Running ${launched}/${TEAM_SIZE} players...`;
+        }
+      };
+      framesEl.appendChild(iframe);
+    }
+
+    // Match native start.sh: goalie first, then players 2-11
+    launchPlayer(1, true);
+    setTimeout(() => {
+      for (let unum = 2; unum <= TEAM_SIZE; unum++) {
+        launchPlayer(unum, false);
+      }
+    }, GOALIE_SLEEP_MS);
+  </script>
+</body>
+</html>

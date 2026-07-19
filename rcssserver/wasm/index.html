@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1">
+  <meta name="theme-color" content="#1a1b26" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f5f5f0" media="(prefers-color-scheme: light)">
+  <title>rcssserver</title>
+  <style>
+    :root {
+      --bg: #f5f5f0;
+      --panel: #ffffff;
+      --border: #c8c8c0;
+      --text: #1a1a1a;
+      --muted: #5a5a5a;
+      --stdout: #1e3a5f;
+      --stderr: #8b1e1e;
+      --accent: #2d6a4f;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1a1b26;
+        --panel: #24283b;
+        --border: #414868;
+        --text: #c0caf5;
+        --muted: #9aa5ce;
+        --stdout: #7aa2f7;
+        --stderr: #f7768e;
+        --accent: #9ece6a;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color-scheme: light dark;
+    }
+
+    .shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 1rem;
+      gap: 0.75rem;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.75rem 1rem;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.1rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    header p {
+      margin: 0.15rem 0 0;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .status {
+      font-size: 0.8rem;
+      padding: 0.35rem 0.65rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .status.running { color: var(--accent); border-color: var(--accent); }
+    .status.error { color: var(--stderr); border-color: var(--stderr); }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.8rem;
+      padding: 0.4rem 0.75rem;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .btn:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    #log {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      padding: 1rem;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      line-height: 1.45;
+      font-size: 0.85rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .line { margin: 0; padding: 0.1rem 0; }
+    .line.stdout { color: var(--stdout); }
+    .line.stderr { color: var(--stderr); }
+    .line.system { color: var(--muted); font-style: italic; }
+
+    footer {
+      font-size: 0.75rem;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div>
+        <h1>rcssserver</h1>
+        <p>RoboCup Soccer Simulator Server — WebAssembly</p>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn btn-primary" id="play-btn" disabled>Play</button>
+        <button type="button" class="btn" id="restart-btn" disabled>Restart</button>
+        <div id="status" class="status">Loading...</div>
+      </div>
+    </header>
+    <div id="log" aria-live="polite"></div>
+    <footer>Server stdout/stderr · UDP relay via BroadcastChannel (use rcss-wasm-hub)</footer>
+  </div>
+
+  <script>
+    const logEl = document.getElementById('log');
+    const statusEl = document.getElementById('status');
+    const playBtn = document.getElementById('play-btn');
+    const restartBtn = document.getElementById('restart-btn');
+
+    let runtimeReady = false;
+    let serverRunning = false;
+    let processAborted = false;
+    let mainInvoked = false;
+
+    function updateButtons() {
+      playBtn.disabled = !runtimeReady || serverRunning || processAborted || mainInvoked;
+      restartBtn.disabled = !runtimeReady;
+    }
+
+    function isNormalExitCode(code) {
+      return Number.isInteger(code) && code >= 0 && code <= 255;
+    }
+
+    function appendLine(text, kind) {
+      const line = document.createElement('div');
+      line.className = `line ${kind}`;
+      line.textContent = text;
+      logEl.appendChild(line);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function setStatus(text, kind) {
+      statusEl.textContent = text;
+      statusEl.className = 'status' + (kind ? ` ${kind}` : '');
+    }
+
+    const WASM_HOME = '/home/rcss';
+    const WASM_CONF_DIR = WASM_HOME + '/.rcssserver';
+
+    function setupWasmFilesystem() {
+      const env = Module.ENV || (typeof ENV !== 'undefined' ? ENV : null);
+      const fs = Module.FS || (typeof FS !== 'undefined' ? FS : null);
+      if (!env || !fs) {
+        appendLine('FS/ENV not ready for wasm filesystem setup.', 'stderr');
+        return;
+      }
+      env.HOME = WASM_HOME;
+      env.USER = 'rcss';
+      env.USERNAME = 'rcss';
+      env.RCSS_CONF_DIR = WASM_CONF_DIR;
+
+      try {
+        fs.mkdir(WASM_HOME);
+      } catch (e) { /* already exists */ }
+      try {
+        fs.mkdir(WASM_CONF_DIR);
+      } catch (e) { /* already exists */ }
+    }
+
+    function startServer() {
+      if (!runtimeReady || serverRunning || mainInvoked) {
+        return;
+      }
+      if (typeof Module.callMain !== 'function') {
+        setStatus('Error', 'error');
+        appendLine('callMain is not available — hard-refresh the page (Ctrl+Shift+R).', 'stderr');
+        return;
+      }
+      mainInvoked = true;
+      serverRunning = true;
+      updateButtons();
+      setStatus('Starting...', '');
+      appendLine('Starting rcssserver...', 'system');
+      setTimeout(() => {
+        try {
+          const exitCode = Module.callMain();
+          if (isNormalExitCode(exitCode) && exitCode !== 0) {
+            serverRunning = false;
+            updateButtons();
+            setStatus(`Exit ${exitCode}`, 'error');
+            appendLine(`Server exited with code ${exitCode}.`, 'system');
+            appendLine('Use Restart to reload the page.', 'system');
+            return;
+          }
+          setStatus('Running', 'running');
+        } catch (error) {
+          serverRunning = false;
+          processAborted = true;
+          updateButtons();
+          setStatus('Error', 'error');
+          appendLine(`Failed to start: ${error}`, 'stderr');
+          appendLine('Use Restart to reload the page.', 'system');
+        }
+      }, 0);
+    }
+
+    function restartServer() {
+      if (!runtimeReady) {
+        return;
+      }
+      appendLine('Restarting...', 'system');
+      window.location.reload();
+    }
+
+    playBtn.addEventListener('click', startServer);
+    restartBtn.addEventListener('click', restartServer);
+
+    var Module = {
+      noInitialRun: true,
+      noExitRuntime: true,
+      print(text) {
+        if (text) {
+          appendLine(text, 'stdout');
+          if (serverRunning) {
+            setStatus('Running', 'running');
+          }
+        }
+      },
+      printErr(text) {
+        if (text) appendLine(text, 'stderr');
+      },
+      onRuntimeInitialized() {
+        setupWasmFilesystem();
+        runtimeReady = true;
+        serverRunning = false;
+        updateButtons();
+        setStatus('Ready', '');
+        appendLine('WebAssembly runtime ready.', 'system');
+        appendLine(`Config directory: ${WASM_CONF_DIR} (in-memory)`, 'system');
+        appendLine('Press Play to start the server.', 'system');
+      },
+      onAbort(reason) {
+        processAborted = true;
+        runtimeReady = false;
+        serverRunning = false;
+        updateButtons();
+        setStatus('Stopped', 'error');
+        appendLine(`Process aborted: ${reason}`, 'system');
+        appendLine('Use Restart to reload the page (Play will not work until then).', 'system');
+      },
+      onExit(code) {
+        if (!isNormalExitCode(code)) {
+          return;
+        }
+        serverRunning = false;
+        updateButtons();
+        setStatus(code === 0 ? 'Stopped' : `Exit ${code}`, code === 0 ? '' : 'error');
+        appendLine(`Process exited with code ${code}.`, 'system');
+        appendLine('Use Restart to reload the page.', 'system');
+      },
+    };
+
+    window.addEventListener('error', (event) => {
+      setStatus('Error', 'error');
+      appendLine(event.message || 'Unknown error', 'stderr');
+    });
+  </script>
+  <script src="bridge.js"></script>
+  <script>
+    initRcssBridge('server');
+    if (typeof rcssBridge !== 'undefined') {
+      rcssBridge.registerServer();
+    }
+    if (typeof Module !== 'undefined') {
+      Module.rcssBridge = rcssBridge;
+    }
+  </script>
+  <script src="rcssserver.js?v=9"></script>
+</body>
+</html>

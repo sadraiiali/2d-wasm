@@ -1,0 +1,51 @@
+# rcssmonitor
+*.o
+*.a
+*.so
+*.wasm
+*.log
+
+# Builds & deploy output
+build/
+build-wasm/
+dist/
+dist-wasm/
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+build.ninja
+.ninja_*
+compile_commands.json
+
+# Huge local toolchains (never commit)
+emsdk/
+qt-host/
+qt-wasm/
+aqtinstall.log
+
+# Large samples
+sample.rcg.gz
+*.rcg
+*.rcg.gz
+*.rcl
+*.rcl.gz
+
+# Generated icons / local
+wasm/icons/
+test_parse.mjs
+.wrangler/
+node_modules/
+
+# Autotools
+.deps/
+.libs/
+autom4te.cache/
+config.status
+config.log
+config.h
+stamp-h1
+libtool
+Makefile
+Makefile.in
+configure
+aclocal.m4

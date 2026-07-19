@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RCSS Wasm Hub</title>
+  <style>
+    :root {
+      --bg: #f5f5f0;
+      --panel: #fff;
+      --border: #c8c8c0;
+      --text: #1a1a1a;
+      --muted: #5a5a5a;
+      --accent: #2d6a4f;
+      --accent-soft: color-mix(in srgb, var(--accent) 12%, var(--panel));
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1a1b26;
+        --panel: #24283b;
+        --border: #414868;
+        --text: #c0caf5;
+        --muted: #9aa5ce;
+        --accent: #9ece6a;
+        --accent-soft: color-mix(in srgb, var(--accent) 10%, var(--panel));
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, sans-serif;
+    }
+    .shell {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 1rem 1.25rem 2rem;
+      display: grid;
+      gap: 1rem;
+    }
+    header h1 { margin: 0; font-size: 1.45rem; }
+    header p { margin: 0.35rem 0 0; color: var(--muted); line-height: 1.5; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 1.15rem;
+    }
+    .card h2 {
+      margin: 0 0 0.65rem;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+    .card-note { margin: 0 0 0.75rem; color: var(--muted); font-size: 0.9rem; line-height: 1.45; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+    @media (max-width: 960px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+    .panel-frame {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg);
+    }
+    .panel-frame.server { height: 320px; }
+    .panel-frame.viewer { height: 520px; }
+    .viewer-tabs {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 0.65rem;
+    }
+    .viewer-tabs button {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.85rem;
+      padding: 0.35rem 0.7rem;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .viewer-tabs button.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .team-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      align-items: center;
+      margin-bottom: 0.75rem;
+    }
+    .team-row label {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .team-row input {
+      flex: 1 1 220px;
+      min-width: 180px;
+      padding: 0.45rem 0.65rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font: inherit;
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.85rem;
+      padding: 0.45rem 0.8rem;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { border-color: var(--accent); color: var(--accent); }
+    .status-pill {
+      display: inline-block;
+      padding: 0.3rem 0.65rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .status-pill.running { color: var(--accent); border-color: var(--accent); }
+    .players {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+      gap: 0.45rem;
+    }
+    .player-slot {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.45rem 0.5rem;
+      font-size: 0.78rem;
+      color: var(--muted);
+      background: var(--bg);
+    }
+    .player-slot.running { color: var(--accent); border-color: var(--accent); }
+    .player-slot button {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: inherit;
+      font: inherit;
+      font-size: 0.75rem;
+      padding: 0.3rem 0.45rem;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .player-slot button:hover:not(:disabled) { border-color: var(--accent); }
+    .player-slot button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .ports {
+      display: grid;
+      gap: 0.35rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .ports code { font-family: ui-monospace, monospace; }
+    iframe.agent-frame {
+      width: 1px;
+      height: 1px;
+      border: 0;
+      position: absolute;
+      left: -9999px;
+      visibility: hidden;
+    }
+    .agent-log-panel {
+      margin-top: 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg);
+      overflow: hidden;
+    }
+    .agent-log-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.45rem 0.65rem;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .agent-log-body {
+      max-height: 280px;
+      min-height: 120px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      padding: 0.55rem 0.65rem;
+      font: 0.75rem/1.45 ui-monospace, monospace;
+      white-space: pre-wrap;
+      word-break: break-word;
+      touch-action: pan-y;
+    }
+    .agent-log-line { margin: 0.12rem 0; }
+    .agent-log-line.stderr { color: #c45c5c; }
+    .agent-log-line.system { color: var(--accent); }
+    @media (prefers-color-scheme: dark) {
+      .agent-log-line.stderr { color: #f7768e; }
+    }
+    ol.steps { margin: 0.35rem 0 0; padding-left: 1.2rem; color: var(--muted); font-size: 0.9rem; }
+    ol.steps li { margin: 0.3rem 0; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <h1>RCSS Wasm Hub</h1>
+      <p>
+        Single origin at <code>http://127.0.0.1:8770/</code> — all UDP traffic is relayed between
+        sections here via <code>BroadcastChannel</code> (tab bridge). Standalone ports
+        <code>8766</code>/<code>8767</code>/<code>8768</code>/<code>8769</code> cannot talk to each other.
+      </p>
+    </header>
+
+    <div class="card">
+      <h2>1 · Team agents</h2>
+      <p class="card-note">
+        Start each player manually. Player <strong>#1</strong> joins as goalie; players
+        <strong>#2–11</strong> join in order (start #1 first, then #2, …) so each gets the correct jersey
+        number. Nothing starts automatically.
+      </p>
+      <div class="team-row">
+        <label for="team-name">Team name</label>
+        <input id="team-name" type="text" value="HELIOS_base" maxlength="64" autocomplete="off">
+        <button type="button" class="btn" id="stop-team">Stop all agents</button>
+        <span id="team-status" class="status-pill">No agents running</span>
+      </div>
+      <div id="players" class="players"></div>
+      <div class="agent-log-panel">
+        <div class="agent-log-header">
+          <span>Agent logs</span>
+          <button type="button" class="btn" id="clear-agent-logs">Clear</button>
+        </div>
+        <div id="agent-logs" class="agent-log-body" aria-live="polite"></div>
+      </div>
+      <div id="agent-frames" aria-hidden="true"></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>2 · Server</h2>
+        <p class="card-note">Press <strong>Play</strong> inside the panel (same as standalone <code>8768</code>).</p>
+        <iframe class="panel-frame server" id="server-frame" title="rcssserver" src="/rcssserver/?hub=1&v=15"></iframe>
+      </div>
+
+      <div class="card">
+        <h2>3 · Game viewer</h2>
+        <p class="card-note">Use <strong>Connect</strong> (Ctrl+C) → <code>127.0.0.1</code> inside the viewer.</p>
+        <div class="viewer-tabs">
+          <button type="button" class="active" data-viewer="/soccerwindow2/">soccerwindow2</button>
+          <button type="button" data-viewer="/rcssmonitor/">rcssmonitor</button>
+        </div>
+        <iframe class="panel-frame viewer" id="viewer-frame" title="game viewer" src="/soccerwindow2/?hub=1&v=15"></iframe>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Quick start</h2>
+      <ol class="steps">
+        <li>Press <strong>Play</strong> in the server panel.</li>
+        <li>Start agents one by one (#1 goalie, then #2, #3, …).</li>
+        <li>In the viewer, <strong>Connect</strong> to <code>127.0.0.1</code> to watch the match.</li>
+      </ol>
+      <div class="ports" style="margin-top:0.85rem">
+        <div>Hub (bridge): <code>http://127.0.0.1:8770/</code></div>
+        <div>Standalone: server <code>8768</code> · soccerwindow2 <code>8767</code> · rcssmonitor <code>8766</code> · helios <code>8769</code></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TEAM_SIZE = 11;
+    const STORAGE_KEY = 'rcss-hub-team-name';
+
+    const teamInput = document.getElementById('team-name');
+    const stopBtn = document.getElementById('stop-team');
+    const teamStatus = document.getElementById('team-status');
+    const playersEl = document.getElementById('players');
+    const framesEl = document.getElementById('agent-frames');
+    const agentLogsEl = document.getElementById('agent-logs');
+    const clearAgentLogsBtn = document.getElementById('clear-agent-logs');
+    const viewerFrame = document.getElementById('viewer-frame');
+
+    const running = new Map();
+    let launchGeneration = 0;
+    const MAX_AGENT_LOG_LINES = 400;
+
+    const savedTeam = localStorage.getItem(STORAGE_KEY);
+    if (savedTeam) {
+      teamInput.value = savedTeam;
+    }
+
+    function teamName() {
+      const name = teamInput.value.trim() || 'HELIOS_base';
+      localStorage.setItem(STORAGE_KEY, name);
+      return name;
+    }
+
+    function agentLogAtBottom() {
+      return agentLogsEl.scrollHeight - agentLogsEl.scrollTop - agentLogsEl.clientHeight < 28;
+    }
+
+    function appendAgentLog(unum, team, text, kind) {
+      const stickToBottom = agentLogAtBottom();
+      const line = document.createElement('div');
+      line.className = `agent-log-line ${kind || 'stdout'}`;
+      const preview = String(text).length > 240 ? `${String(text).slice(0, 240)}…` : String(text);
+      line.textContent = `[${team} #${unum}] ${preview}`;
+      if (String(text).length > 240) {
+        line.title = String(text);
+      }
+      agentLogsEl.appendChild(line);
+      while (agentLogsEl.children.length > MAX_AGENT_LOG_LINES) {
+        agentLogsEl.removeChild(agentLogsEl.firstChild);
+      }
+      if (stickToBottom) {
+        agentLogsEl.scrollTop = agentLogsEl.scrollHeight;
+      }
+    }
+
+    clearAgentLogsBtn.addEventListener('click', () => {
+      agentLogsEl.replaceChildren();
+    });
+
+    window.addEventListener('message', (event) => {
+      const data = event.data;
+      if (!data || data.type !== 'rcss-agent-log') {
+        return;
+      }
+      appendAgentLog(data.unum, data.team, data.text, data.kind);
+    });
+
+    function updateTeamStatus() {
+      const count = running.size;
+      if (count === 0) {
+        teamStatus.textContent = 'No agents running';
+        teamStatus.classList.remove('running');
+        return;
+      }
+      teamStatus.textContent = `${teamName()} · ${count} agent${count === 1 ? '' : 's'} running`;
+      teamStatus.classList.add('running');
+    }
+
+    function canLaunch(unum) {
+      if (unum === 1) {
+        return true;
+      }
+      for (let i = 1; i < unum; i++) {
+        if (!running.has(i)) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function refreshSlotButtons() {
+      for (let unum = 1; unum <= TEAM_SIZE; unum++) {
+        const slot = document.getElementById(`slot-${unum}`);
+        const btn = document.getElementById(`launch-${unum}`);
+        if (!slot || !btn) {
+          continue;
+        }
+        const isRunning = running.has(unum);
+        slot.classList.toggle('running', isRunning);
+        btn.disabled = isRunning || !canLaunch(unum);
+        btn.textContent = isRunning ? 'Running' : `Start #${unum}`;
+      }
+      updateTeamStatus();
+    }
+
+    function launchPlayer(unum) {
+      if (running.has(unum) || !canLaunch(unum)) {
+        return;
+      }
+
+      launchGeneration += 1;
+      const generation = launchGeneration;
+
+      const iframe = document.createElement('iframe');
+      iframe.className = 'agent-frame';
+      iframe.dataset.unum = String(unum);
+      iframe.title = unum === 1 ? 'Goalie #1' : `Player #${unum}`;
+      const params = new URLSearchParams({
+        hub: '1',
+        unum: String(unum),
+        team: teamName(),
+      });
+      appendAgentLog(unum, teamName(), 'Launching agent iframe...', 'system');
+      iframe.src = `/helios-base/player.html?${params.toString()}&v=15`;
+      iframe.onload = () => {
+        if (generation !== launchGeneration) {
+          return;
+        }
+        running.set(unum, iframe);
+        refreshSlotButtons();
+      };
+      framesEl.appendChild(iframe);
+      running.set(unum, iframe);
+      refreshSlotButtons();
+    }
+
+    function stopAllAgents() {
+      launchGeneration += 1;
+      framesEl.replaceChildren();
+      running.clear();
+      refreshSlotButtons();
+    }
+
+    for (let unum = 1; unum <= TEAM_SIZE; unum++) {
+      const slot = document.createElement('div');
+      slot.className = 'player-slot';
+      slot.id = `slot-${unum}`;
+
+      const label = document.createElement('span');
+      label.textContent = unum === 1 ? '#1 GK' : `#${unum}`;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = `launch-${unum}`;
+      btn.textContent = `Start #${unum}`;
+      btn.addEventListener('click', () => launchPlayer(unum));
+
+      slot.appendChild(label);
+      slot.appendChild(btn);
+      playersEl.appendChild(slot);
+    }
+
+    stopBtn.addEventListener('click', stopAllAgents);
+    teamInput.addEventListener('change', () => localStorage.setItem(STORAGE_KEY, teamInput.value.trim()));
+    refreshSlotButtons();
+
+    document.querySelectorAll('.viewer-tabs button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.viewer-tabs button').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        viewerFrame.src = `${btn.dataset.viewer}?hub=1&v=15`;
+      });
+    });
+  </script>
+</body>
+</html>

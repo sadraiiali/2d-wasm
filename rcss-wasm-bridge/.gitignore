@@ -1,0 +1,8 @@
+*.o
+*.a
+*.so
+*.wasm
+*.log
+build/
+build-wasm/
+.DS_Store

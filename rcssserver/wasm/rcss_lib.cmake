@@ -1,0 +1,8 @@
+# Helper: add_library(RCSS_STATIC_OR_SHARED name sources...)
+macro( rcss_add_library target )
+    if(EMSCRIPTEN)
+        add_library( ${target} STATIC ${ARGN} )
+    else()
+        add_library( ${target} SHARED ${ARGN} )
+    endif()
+endmacro()

@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#d4d0c8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#2b2b2b" media="(prefers-color-scheme: dark)">
+  <meta name="description" content="soccerwindow2 — RoboCup Soccer Simulator log player in the browser.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="soccerwindow2">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" sizes="192x192">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <title>soccerwindow2</title>
+  <style>
+    :root {
+      --accent: #ffd700;
+      --app-bg: #d4d0c8;
+      --app-text: #000000;
+      --boot-bg: #d4d0c8;
+      --boot-text: #000000;
+      --boot-muted: #444444;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --app-bg: #2b2b2b;
+        --app-text: #f0f0f0;
+        --boot-bg: #2b2b2b;
+        --boot-text: #f0f0f0;
+        --boot-muted: #b8b8b8;
+      }
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--app-bg);
+      color: var(--app-text);
+      font-family: system-ui, sans-serif;
+      touch-action: none;
+      color-scheme: light dark;
+    }
+
+    #screen {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      display: none;
+      background: var(--app-bg);
+      color-scheme: light dark;
+    }
+
+    #boot {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 1rem;
+      background: var(--boot-bg);
+      color: var(--boot-text);
+      color-scheme: light dark;
+      z-index: 2;
+    }
+
+    #boot img {
+      width: 96px;
+      height: 96px;
+    }
+
+    #boot h1 {
+      margin: 0;
+      font-size: 1.4rem;
+      font-weight: 600;
+    }
+
+    #boot p {
+      margin: 0;
+      color: var(--boot-muted);
+      font-size: 0.95rem;
+    }
+  </style>
+</head>
+<body>
+  <div id="boot">
+    <img src="icons/icon-192.png" alt="soccerwindow2" width="96" height="96">
+    <h1>soccerwindow2</h1>
+    <p id="status">Starting...</p>
+  </div>
+  <div id="screen"></div>
+
+  <script>
+    document.write('<script src="' + (new URLSearchParams(location.search).has('hub') ? '/bridge.js' : 'bridge.js') + '"><\/script>');
+  </script>
+  <script>initRcssBridge('soccerwindow2');</script>
+  <script>
+    // Bust HTTP cache when the server rebuilds (dev-friendly).
+    window.__SW2_BUILD__ = '2026-07-19-robocup2026';
+    function withBuild(path) {
+      const sep = path.includes('?') ? '&' : '?';
+      return path + sep + 'v=' + encodeURIComponent(window.__SW2_BUILD__);
+    }
+  </script>
+  <script src="soccerwindow2.js?v=2026-07-19-robocup2026"></script>
+  <script src="qtloader.js?v=2026-07-19-robocup2026"></script>
+  <script>
+    const boot = document.getElementById('boot');
+    const screen = document.getElementById('screen');
+    const statusEl = document.getElementById('status');
+
+    function showApp() {
+      boot.style.display = 'none';
+      screen.style.display = 'block';
+    }
+
+    function showBoot(message) {
+      boot.style.display = 'flex';
+      screen.style.display = 'none';
+      if (message) statusEl.textContent = message;
+    }
+
+    async function startApp() {
+      if (location.protocol === 'file:') {
+        statusEl.textContent = 'Open via http://127.0.0.1:8767/ after running make run-wasm.';
+        return;
+      }
+
+      statusEl.textContent = 'Loading soccerwindow2...';
+
+      try {
+        await qtLoad({
+          // Force fresh .wasm / helper fetches after rebuilds (top-level config).
+          locateFile: (filename) => withBuild(filename),
+          qt: {
+            containerElements: [screen],
+            entryFunction: wrapQtWasmEntry(window.soccerwindow2_entry),
+            onLoaded: () => {
+              showApp();
+              document.title = 'soccerwindow2';
+              console.info('[soccerwindow2] build', window.__SW2_BUILD__);
+            },
+            onExit: (exitData) => {
+              const suffix = exitData.code !== undefined ? ` (code ${exitData.code})` : '';
+              const detail = exitData.text ? `: ${exitData.text}` : '';
+              showBoot(`soccerwindow2 exited${suffix}${detail}`);
+            },
+          },
+        });
+      } catch (error) {
+        console.error(error);
+        statusEl.textContent = `Failed to load: ${error.message || error}`;
+      }
+    }
+
+    window.addEventListener('load', startApp);
+  </script>
+</body>
+</html>

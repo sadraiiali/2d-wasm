@@ -1,0 +1,45 @@
+# soccerwindow2
+Makefile
+config/
+soccerwindow2.spec
+soccerwindow2
+sswindow2
+
+# Builds & deploy output
+build/
+build-wasm/
+dist/
+dist-wasm/
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+build.ninja
+.ninja_*
+compile_commands.json
+
+# Autotools
+.deps/
+.libs/
+autom4te.cache/
+config.status
+config.log
+config.h
+stamp-h1
+libtool
+Makefile.in
+configure
+aclocal.m4
+
+# Generated / local
+*.o
+*.a
+*.so
+*.wasm
+*.log
+.wrangler/
+node_modules/
+
+# Qt/Wasm toolchains if ever placed here
+emsdk/
+qt-host/
+qt-wasm/
